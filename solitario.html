@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Solitario Klondike | Cartas Superpuestas</title>
+    <style>
+        * {
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            background: linear-gradient(145deg, #1a472a 0%, #0e2a1a 100%);
+            font-family: 'Segoe UI', 'Poppins', 'Roboto', sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+        }
+
+        .game-container {
+            max-width: 1400px;
+            width: 100%;
+            background: rgba(0, 20, 0, 0.4);
+            border-radius: 40px;
+            padding: 16px;
+            box-shadow: 0 20px 35px rgba(0,0,0,0.5), inset 0 1px 2px rgba(255,255,255,0.1);
+            backdrop-filter: blur(2px);
+        }
+
+        /* panel superior */
+        .top-bar {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: space-between;
+            align-items: center;
+            background: #2c1a0cbb;
+            backdrop-filter: blur(8px);
+            padding: 10px 20px;
+            border-radius: 60px;
+            margin-bottom: 20px;
+            color: #f7e9c3;
+            text-shadow: 2px 2px 0 #3a2a1a;
+            gap: 12px;
+        }
+
+        .stats {
+            display: flex;
+            gap: 20px;
+            background: #1e2b1ac9;
+            padding: 5px 16px;
+            border-radius: 40px;
+            font-weight: bold;
+        }
+
+        .stat {
+            background: #00000066;
+            padding: 5px 14px;
+            border-radius: 32px;
+            display: flex;
+            align-items: baseline;
+            gap: 6px;
+            font-size: 1.1rem;
+        }
+
+        .stat span:first-child {
+            font-size: 0.8rem;
+            letter-spacing: 1px;
+        }
+
+        .controls {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            background: #ecd9b4;
+            border: none;
+            font-weight: bold;
+            padding: 7px 16px;
+            border-radius: 40px;
+            cursor: pointer;
+            font-size: 0.85rem;
+            transition: all 0.2s ease;
+            box-shadow: 0 3px 0 #8b6946;
+            color: #2c1a0c;
+        }
+        button:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #8b6946;
+        }
+        .sound-btn {
+            background: #6b4c2c;
+            color: #ffefc0;
+            box-shadow: 0 3px 0 #3a281a;
+        }
+
+        /* menú inicio */
+        .menu-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.85);
+            backdrop-filter: blur(12px);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            transition: all 0.3s;
+        }
+        .mode-panel {
+            background: #2d2418e6;
+            border-radius: 64px;
+            padding: 35px 30px;
+            text-align: center;
+            color: #fae67a;
+            width: 300px;
+            border: 2px solid #dbb45c;
+            box-shadow: 0 25px 40px black;
+        }
+        .mode-panel h2 {
+            margin-top: 0;
+        }
+        .mode-buttons {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            margin: 25px 0;
+        }
+        .mode-btn {
+            background: #f3d382;
+            font-size: 1.1rem;
+            padding: 10px;
+        }
+
+        /* tablero */
+        .board {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+        .top-row {
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 8px;
+        }
+        .stock-area, .foundations {
+            display: flex;
+            gap: 15px;
+            background: #1f3f2a70;
+            padding: 10px 18px;
+            border-radius: 40px;
+            flex-wrap: wrap;
+        }
+        .pile {
+            background: rgba(0,0,0,0.25);
+            border-radius: 12px;
+            min-width: 85px;
+            min-height: 118px;
+            position: relative;
+        }
+        
+        /* ESTILO DE CARTAS SUPERPUESTAS - CLAVE */
+        .card {
+            width: 85px;
+            height: 118px;
+            background: white;
+            border-radius: 10px;
+            box-shadow: -2px 2px 6px rgba(0,0,0,0.3);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 1.8rem;
+            position: relative;
+            transition: transform 0.1s ease, box-shadow 0.2s;
+            cursor: grab;
+            backdrop-filter: blur(2px);
+        }
+        .card.dragging {
+            opacity: 0.7;
+            cursor: grabbing;
+        }
+        .card.back {
+            background: repeating-linear-gradient(45deg, #2c5282, #2c5282 10px, #1e3a5f 10px, #1e3a5f 20px);
+            border: 1px solid #c9a87b;
+        }
+        .card[data-suit="♥"], .card[data-suit="♦"] {
+            color: #c33;
+        }
+        .card[data-suit="♣"], .card[data-suit="♠"] {
+            color: #111;
+        }
+        .suit-big {
+            font-size: 2.5rem;
+        }
+        .rank {
+            font-size: 1.5rem;
+            font-weight: bold;
+        }
+        .card-placeholder {
+            width: 85px;
+            height: 118px;
+            background: #2e4a2e80;
+            border-radius: 10px;
+            border: 2px dashed #f7d48b;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #f7d48b;
+            font-size: 1.2rem;
+        }
+        
+        /* COLUMNAS con cartas superpuestas (margen negativo vertical) */
+        .columns-area {
+            display: flex;
+            justify-content: space-between;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 10px;
+        }
+        .column {
+            background: #1f462f70;
+            border-radius: 16px;
+            min-height: 280px;
+            flex: 1;
+            min-width: 100px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 10px 5px;
+            gap: 0px; /* Sin gap, usamos margen negativo para superposición */
+        }
+        
+        /* CONTENEDOR DE PILA DE CARTAS con superposición */
+        .card-stack {
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            width: 100%;
+        }
+        
+        /* Cada carta individual en columna se superpone a la anterior */
+        .column .card {
+            margin-top: -70px; /* SUPERPOSICIÓN: las cartas se montan unas sobre otras */
+        }
+        .column .card:first-child {
+            margin-top: 0;
+        }
+        
+        /* Para mantener espacio clickeable, añadimos un pequeño padding */
+        .column {
+            padding-bottom: 15px;
+        }
+        
+        /* En móvil ajustamos tamaño y superposición */
+        @media (max-width: 720px) {
+            .card { width: 68px; height: 94px; font-size: 1.3rem; }
+            .card-placeholder { width: 68px; height: 94px; }
+            .rank { font-size: 1.2rem; }
+            .suit-big { font-size: 1.9rem; }
+            .column .card {
+                margin-top: -55px;
+            }
+            .stat { font-size: 0.8rem; padding: 3px 10px; }
+            button { padding: 5px 10px; font-size: 0.7rem; }
+            .pile { min-width: 68px; min-height: 94px; }
+        }
+        
+        @media (max-width: 550px) {
+            .card { width: 58px; height: 82px; font-size: 1.1rem; }
+            .card-placeholder { width: 58px; height: 82px; }
+            .column .card { margin-top: -48px; }
+            .suit-big { font-size: 1.6rem; }
+        }
+        
+        .victory-toast {
+            position: fixed;
+            bottom: 30%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: gold;
+            color: #1e3a2f;
+            padding: 16px 30px;
+            border-radius: 80px;
+            font-weight: bold;
+            font-size: 1.8rem;
+            z-index: 1200;
+            animation: bounce 0.6s ease;
+            box-shadow: 0 0 25px gold;
+        }
+        @keyframes bounce {
+            0% { transform: translateX(-50%) scale(0.2); opacity: 0; }
+            80% { transform: translateX(-50%) scale(1.05); }
+            100% { transform: translateX(-50%) scale(1); }
+        }
+        
+        .hint-glow {
+            box-shadow: 0 0 0 3px #ffd966, 0 0 0 6px #ffb347;
+            transition: 0.05s;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+<div class="game-container" id="gameApp">
+    <div class="top-bar">
+        <div class="stats">
+            <div class="stat"><span>⏱️</span><span id="timerDisplay">00:00</span></div>
+            <div class="stat"><span>🎯</span><span id="moveCounter">0</span></div>
+            <div class="stat"><span>⭐</span><span id="scoreDisplay">0</span></div>
+        </div>
+        <div class="controls">
+            <button id="undoBtn">↩️ Deshacer</button>
+            <button id="restartBtn">🔄 Reiniciar</button>
+            <button id="newGameBtn">✨ Nueva partida</button>
+            <button id="hintBtn">💡 Pista</button>
+            <button id="soundToggleBtn" class="sound-btn">🔊 Sonido ON</button>
+        </div>
+    </div>
+    <div class="board">
+        <div class="top-row">
+            <div class="stock-area">
+                <div id="stockPile" class="pile" style="cursor:pointer;"></div>
+                <div id="wastePile" class="pile"></div>
+            </div>
+            <div class="foundations" id="foundations"></div>
+        </div>
+        <div class="columns-area" id="columnsArea"></div>
+    </div>
+</div>
+<div id="menuOverlay" class="menu-overlay">
+    <div class="mode-panel">
+        <h2>♠️ SOLITARIO ♥️</h2>
+        <p>Selecciona un modo</p>
+        <div class="mode-buttons">
+            <button class="mode-btn" data-mode="classic">📜 Clásico (Draw 1)</button>
+            <button class="mode-btn" data-mode="hard">🔥 Difícil (Draw 3)</button>
+            <button class="mode-btn" data-mode="timed">⏳ Contrarreloj (5min)</button>
+            <button class="mode-btn" data-mode="zen">🧘 Zen (Sin presión)</button>
+        </div>
+    </div>
+</div>
+<script>
+    // ---------- SOLITARIO KLONDIKE CON CARTAS SUPERPUESTAS ----------
+    (function(){
+        // ----- ESTADO GLOBAL -----
+        let gameState = {
+            stock: [], waste: [], foundations: [[],[],[],[]], columns: [[],[],[],[],[],[],[]],
+            moves: 0, score: 0, startTime: null, timerInterval: null, timeLimit: null, mode: "classic",
+            drawCount: 1, history: [], soundEnabled: true, gameActive: true, victoryFlag: false
+        };
+        let dragEnabled = false, draggedCardData = null, draggedSource = null, draggedIndex = -1;
+        let hintCardElement = null;
+        const SUITS = ["♥","♦","♣","♠"];
+        const RANKS = ["A","2","3","4","5","6","7","8","9","10","J","Q","K"];
+        const RANK_VAL = { "A":1,"2":2,"3":3,"4":4,"5":5,"6":6,"7":7,"8":8,"9":9,"10":10,"J":11,"Q":12,"K":13 };
+        
+        // DOM references
+        const stockDiv = document.getElementById("stockPile");
+        const wasteDiv = document.getElementById("wastePile");
+        const foundationsDiv = document.getElementById("foundations");
+        const columnsDiv = document.getElementById("columnsArea");
+        const timerSpan = document.getElementById("timerDisplay");
+        const moveSpan = document.getElementById("moveCounter");
+        const scoreSpan = document.getElementById("scoreDisplay");
+        const undoBtn = document.getElementById("undoBtn");
+        const restartBtn = document.getElementById("restartBtn");
+        const newGameBtn = document.getElementById("newGameBtn");
+        const hintBtn = document.getElementById("hintBtn");
+        const soundToggle = document.getElementById("soundToggleBtn");
+        const menuOverlay = document.getElementById("menuOverlay");
+        
+        // Audio simple
+        let audioCtx = null;
+        function playSound(type){
+            if(!gameState.soundEnabled) return;
+            try{
+                if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                gain.gain.value = 0.12;
+                if(type === 'move'){
+                    osc.frequency.value = 880; osc.type = "sine"; gain.gain.value = 0.07;
+                    osc.start(); gain.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime+0.2);
+                    osc.stop(audioCtx.currentTime+0.2);
+                } else if(type === 'win'){
+                    osc.frequency.value = 523.25; osc.start(); gain.gain.value = 0.18;
+                    setTimeout(()=>{ osc.frequency.value = 659.25; }, 100);
+                    setTimeout(()=>{ osc.frequency.value = 783.99; }, 200);
+                    setTimeout(()=>{ gain.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime+0.8); osc.stop(); }, 400);
+                }
+            }catch(e){}
+        }
+        
+        function createCard(rank, suit, faceUp=false){
+            return { rank, suit, faceUp, id: Math.random() };
+        }
+        
+        function newDeck(){
+            let deck=[];
+            for(let suit of SUITS){
+                for(let rank of RANKS){
+                    deck.push(createCard(rank, suit, false));
+                }
+            }
+            for(let i=deck.length-1;i>0;i--){ let j=Math.floor(Math.random()*(i+1)); [deck[i],deck[j]]=[deck[j],deck[i]]; }
+            return deck;
+        }
+        
+        function initColumnsFromDeck(deck){
+            let cols = [[],[],[],[],[],[],[]];
+            let idx=0;
+            for(let i=0;i<7;i++){
+                for(let j=i;j<7;j++){
+                    let card = deck[idx++];
+                    if(j===i) card.faceUp = true;
+                    else card.faceUp = false;
+                    cols[j].push(card);
+                }
+            }
+            return {columns:cols, remainingStock:deck.slice(idx)};
+        }
+        
+        function initGame(mode, drawSetting=null){
+            if(gameState.timerInterval) clearInterval(gameState.timerInterval);
+            const deck = newDeck();
+            const {columns, remainingStock} = initColumnsFromDeck(deck);
+            gameState = {
+                stock: remainingStock, waste: [], foundations: [[],[],[],[]], columns: columns,
+                moves: 0, score: 0, startTime: Date.now(), timerInterval: null, timeLimit: null,
+                mode: mode, drawCount: (drawSetting !== null) ? drawSetting : (mode==='hard' ? 3 : 1),
+                history: [], soundEnabled: gameState.soundEnabled !== undefined ? gameState.soundEnabled : true,
+                gameActive: true, victoryFlag: false
+            };
+            if(mode === 'timed') gameState.timeLimit = 300000;
+            if(mode !== 'timed' && mode !== 'zen') gameState.timeLimit = null;
+            startTimer();
+            updateScoreAndMoves(0,0);
+            renderAll();
+            saveToLocal();
+        }
+        
+        function startTimer(){
+            if(gameState.timerInterval) clearInterval(gameState.timerInterval);
+            gameState.timerInterval = setInterval(()=>{
+                if(gameState.victoryFlag) return;
+                let elapsed = Date.now() - gameState.startTime;
+                if(gameState.timeLimit && elapsed >= gameState.timeLimit && !gameState.victoryFlag){
+                    alert("⏰ ¡Tiempo agotado! Has perdido. Reinicia partida.");
+                    clearInterval(gameState.timerInterval);
+                    gameState.gameActive = false;
+                    renderAll();
+                    return;
+                }
+                let remain = gameState.timeLimit ? (gameState.timeLimit - elapsed) : elapsed;
+                let secs = Math.floor((gameState.timeLimit ? remain : elapsed)/1000);
+                let minutes = Math.floor(secs/60);
+                let seconds = secs%60;
+                timerSpan.innerText = `${minutes.toString().padStart(2,'0')}:${seconds.toString().padStart(2,'0')}`;
+                if(gameState.timeLimit && remain<=0) timerSpan.innerText = "00:00";
+            }, 500);
+        }
+        
+        function updateScoreAndMoves(deltaScore, deltaMoves=1){
+            if(!gameState.victoryFlag){
+                gameState.moves += deltaMoves;
+                gameState.score += deltaScore;
+                if(gameState.mode === 'timed' && deltaScore<0) gameState.score += deltaScore;
+                if(gameState.mode !== 'zen' && deltaScore<0 && gameState.mode !== 'timed') gameState.score = Math.max(0, gameState.score);
+            }
+            moveSpan.innerText = gameState.moves;
+            scoreSpan.innerText = gameState.score;
+        }
+        
+        function pushHistory(){
+            let copy = JSON.parse(JSON.stringify({
+                stock: gameState.stock, waste: gameState.waste, foundations: gameState.foundations,
+                columns: gameState.columns, moves: gameState.moves, score: gameState.score
+            }));
+            gameState.history.push(copy);
+            if(gameState.history.length>30) gameState.history.shift();
+        }
+        
+        function undo(){
+            if(gameState.victoryFlag || gameState.history.length===0) return;
+            let last = gameState.history.pop();
+            gameState.stock = last.stock;
+            gameState.waste = last.waste;
+            gameState.foundations = last.foundations;
+            gameState.columns = last.columns;
+            gameState.moves = last.moves;
+            gameState.score = last.score;
+            renderAll();
+            playSound('move');
+            saveToLocal();
+        }
+        
+        function isValidMoveToColumn(card, targetColCards){
+            if(targetColCards.length===0) return card.rank === "K";
+            let top = targetColCards[targetColCards.length-1];
+            let cardVal = RANK_VAL[card.rank];
+            let topVal = RANK_VAL[top.rank];
+            let colorOk = (card.suit === "♥"||card.suit==="♦") !== (top.suit==="♥"||top.suit==="♦");
+            return colorOk && (topVal - cardVal === 1);
+        }
+        
+        function isValidMoveToFoundation(card, foundationIdx){
+            let suitIdx = SUITS.indexOf(card.suit);
+            if(foundationIdx !== suitIdx) return false;
+            let pile = gameState.foundations[foundationIdx];
+            if(pile.length===0) return card.rank === "A";
+            let topRank = pile[pile.length-1].rank;
+            return (RANK_VAL[card.rank] - RANK_VAL[topRank] === 1);
+        }
+        
+        function performMove(fromType, fromIdx, cardIndex, toType, toIdx){
+            let card = null, sourceArr = null;
+            if(fromType === 'col') { sourceArr = gameState.columns[fromIdx]; card = sourceArr[cardIndex]; }
+            else if(fromType === 'waste') { sourceArr = gameState.waste; card = sourceArr[cardIndex]; }
+            if(!card) return false;
+            
+            if(toType === 'col'){
+                let targetCol = gameState.columns[toIdx];
+                if(!isValidMoveToColumn(card, targetCol)) return false;
+                let movingCards = sourceArr.splice(cardIndex);
+                targetCol.push(...movingCards);
+                if(sourceArr.length>0 && sourceArr[sourceArr.length-1] && !sourceArr[sourceArr.length-1].faceUp) {
+                    sourceArr[sourceArr.length-1].faceUp = true;
+                }
+                updateScoreAndMoves(5,1);
+                playSound('move');
+                return true;
+            } else if(toType === 'foundation'){
+                if(!isValidMoveToFoundation(card, toIdx)) return false;
+                let moved = sourceArr.splice(cardIndex,1)[0];
+                gameState.foundations[toIdx].push(moved);
+                if(sourceArr.length>0 && sourceArr[sourceArr.length-1] && !sourceArr[sourceArr.length-1].faceUp){
+                    sourceArr[sourceArr.length-1].faceUp = true;
+                }
+                updateScoreAndMoves(10,1);
+                playSound('move');
+                return true;
+            }
+            return false;
+        }
+        
+        function drawCards(){
+            if(gameState.victoryFlag) return;
+            pushHistory();
+            if(gameState.stock.length === 0){
+                gameState.stock = [...gameState.waste.reverse()];
+                gameState.waste = [];
+                if(gameState.stock.length === 0) return;
+                renderAll();
+                return;
+            }
+            let draw = gameState.drawCount;
+            for(let i=0;i<draw && gameState.stock.length;i++){
+                let card = gameState.stock.pop();
+                card.faceUp = true;
+                gameState.waste.push(card);
+            }
+            updateScoreAndMoves(0,1);
+            renderAll();
+            playSound('move');
+            saveToLocal();
+        }
+        
+        function checkVictory(){
+            if(gameState.victoryFlag) return;
+            let total = gameState.foundations.reduce((acc,f)=>acc+f.length,0);
+            if(total === 52){
+                gameState.victoryFlag = true;
+                if(gameState.timerInterval) clearInterval(gameState.timerInterval);
+                playSound('win');
+                const toast = document.createElement('div');
+                toast.className = 'victory-toast';
+                toast.innerText = '🏆 ¡VICTORIA! 🏆';
+                document.body.appendChild(toast);
+                setTimeout(()=>toast.remove(), 3500);
+                saveToLocal();
+                renderAll();
+            }
+        }
+        
+        function giveHint(){
+            for(let i=0;i<7;i++){
+                let col = gameState.columns[i];
+                if(col.length && col[col.length-1].faceUp){
+                    let card = col[col.length-1];
+                    for(let f=0;f<4;f++){
+                        if(isValidMoveToFoundation(card,f)){
+                            alert(`Pista: Mueve ${card.rank}${card.suit} a la fundación.`);
+                            return;
+                        }
+                    }
+                    for(let j=0;j<7;j++){
+                        if(i!==j && isValidMoveToColumn(card, gameState.columns[j])){
+                            alert(`Pista: Mueve ${card.rank}${card.suit} a columna ${j+1}.`);
+                            return;
+                        }
+                    }
+                }
+            }
+            if(gameState.waste.length){
+                let card = gameState.waste[gameState.waste.length-1];
+                for(let f=0;f<4;f++) if(isValidMoveToFoundation(card,f)){ alert(`Mueve desde descarte a fundación`); return; }
+                for(let j=0;j<7;j++) if(isValidMoveToColumn(card, gameState.columns[j])){ alert(`Mueve descarte a columna`); return; }
+            }
+            alert("No se encontró una pista inmediata. Prueba voltear más cartas.");
+        }
+        
+        // ----- RENDER CON SUPERPOSICIÓN -----
+        function renderAll(){
+            renderStockWaste();
+            renderFoundations();
+            renderColumns();
+            checkVictory();
+        }
+        
+        function renderStockWaste(){
+            stockDiv.innerHTML = `<div class="card back" style="cursor:pointer;"></div>`;
+            stockDiv.onclick = (e) => { e.stopPropagation(); drawCards(); };
+            wasteDiv.innerHTML = "";
+            if(gameState.waste.length){
+                let last = gameState.waste[gameState.waste.length-1];
+                wasteDiv.appendChild(createCardElement(last, null, 'waste', gameState.waste.length-1));
+            } else { wasteDiv.appendChild(createPlaceholder()); }
+        }
+        
+        function renderFoundations(){
+            foundationsDiv.innerHTML = "";
+            for(let i=0;i<4;i++){
+                let pile = gameState.foundations[i];
+                let container = document.createElement('div');
+                container.className = "pile";
+                container.style.minWidth = "85px";
+                container.setAttribute("data-foundation-idx",i);
+                if(pile.length){
+                    let topCard = pile[pile.length-1];
+                    container.appendChild(createCardElement(topCard, {type:'foundation', idx:i}, 'foundation', 0));
+                } else {
+                    let ph = createPlaceholder();
+                    ph.innerText = SUITS[i];
+                    ph.style.fontSize="1.8rem";
+                    ph.style.background="#4a2e1e";
+                    container.appendChild(ph);
+                }
+                container.ondragover = (e) => e.preventDefault();
+                container.ondrop = (e) => handleDropOnFoundation(e, i);
+                foundationsDiv.appendChild(container);
+            }
+        }
+        
+        function renderColumns(){
+            columnsDiv.innerHTML = "";
+            for(let colIdx=0;colIdx<7;colIdx++){
+                let columnDiv = document.createElement('div');
+                columnDiv.className = "column";
+                columnDiv.setAttribute("data-col-idx", colIdx);
+                let cards = gameState.columns[colIdx];
+                for(let cIdx=0;cIdx<cards.length;cIdx++){
+                    let card = cards[cIdx];
+                    let cardEl = createCardElement(card, {type:'col', idx:colIdx, cardIndex:cIdx}, 'col', cIdx);
+                    columnDiv.appendChild(cardEl);
+                }
+                if(cards.length===0){
+                    let emptyDrop = createPlaceholder();
+                    emptyDrop.innerText = "🃟";
+                    columnDiv.appendChild(emptyDrop);
+                }
+                columnDiv.ondragover = (e) => e.preventDefault();
+                columnDiv.ondrop = (e) => handleDropOnColumn(e, colIdx);
+                columnsDiv.appendChild(columnDiv);
+            }
+        }
+        
+        function createCardElement(card, source, sourceType, idx){
+            let div = document.createElement('div');
+            div.className = `card ${card.faceUp ? '' : 'back'}`;
+            if(!card.faceUp){
+                div.innerText = "?";
+                div.style.background = "#2f4f6f";
+                div.style.color = "white";
+            } else {
+                div.innerHTML = `<div class="rank">${card.rank}</div><div class="suit-big">${card.suit}</div>`;
+                div.setAttribute("data-suit", card.suit);
+            }
+            div.draggable = card.faceUp;
+            div.ondragstart = (e) => {
+                if(!card.faceUp) { e.preventDefault(); return false; }
+                e.dataTransfer.setData("text/plain", JSON.stringify({sourceType: sourceType, sourceIdx:source?.idx, cardIndex:idx, rank:card.rank, suit:card.suit}));
+                div.classList.add("dragging");
+            };
+            div.ondragend = (e) => { div.classList.remove("dragging"); };
+            return div;
+        }
+        
+        function createPlaceholder(){ let d=document.createElement('div'); d.className="card-placeholder"; return d; }
+        
+        async function handleDropOnColumn(e, colIdx){
+            e.preventDefault();
+            let raw = e.dataTransfer.getData("text/plain");
+            if(!raw) return;
+            let data = JSON.parse(raw);
+            pushHistory();
+            let success=false;
+            if(data.sourceType === 'col'){
+                let srcCol = gameState.columns[data.sourceIdx];
+                let fromIndex = data.cardIndex;
+                let cardsToMove = srcCol.slice(fromIndex);
+                if(cardsToMove.length && isValidMoveToColumn(cardsToMove[0], gameState.columns[colIdx])){
+                    let removed = srcCol.splice(fromIndex);
+                    gameState.columns[colIdx].push(...removed);
+                    if(srcCol.length && !srcCol[srcCol.length-1].faceUp) srcCol[srcCol.length-1].faceUp=true;
+                    updateScoreAndMoves(5,1);
+                    playSound('move');
+                    success=true;
+                }
+            } else if(data.sourceType === 'waste'){
+                let wasteCard = gameState.waste[gameState.waste.length-1];
+                if(wasteCard && isValidMoveToColumn(wasteCard, gameState.columns[colIdx])){
+                    let moved = gameState.waste.pop();
+                    gameState.columns[colIdx].push(moved);
+                    updateScoreAndMoves(5,1);
+                    playSound('move');
+                    success=true;
+                }
+            }
+            if(success){
+                renderAll(); saveToLocal();
+            } else { renderAll(); }
+        }
+        
+        function handleDropOnFoundation(e, fIdx){
+            e.preventDefault();
+            let raw = e.dataTransfer.getData("text/plain");
+            if(!raw) return;
+            let data = JSON.parse(raw);
+            pushHistory();
+            let success=false;
+            let card=null;
+            if(data.sourceType === 'col'){
+                let col = gameState.columns[data.sourceIdx];
+                if(data.cardIndex === col.length-1){
+                    card = col[col.length-1];
+                    if(card && isValidMoveToFoundation(card, fIdx)){
+                        let moved = col.pop();
+                        gameState.foundations[fIdx].push(moved);
+                        if(col.length && !col[col.length-1].faceUp) col[col.length-1].faceUp=true;
+                        updateScoreAndMoves(10,1);
+                        playSound('move');
+                        success=true;
+                    }
+                }
+            } else if(data.sourceType === 'waste'){
+                card = gameState.waste[gameState.waste.length-1];
+                if(card && isValidMoveToFoundation(card, fIdx)){
+                    let moved = gameState.waste.pop();
+                    gameState.foundations[fIdx].push(moved);
+                    updateScoreAndMoves(10,1);
+                    playSound('move');
+                    success=true;
+                }
+            }
+            if(success) { renderAll(); saveToLocal(); } else { renderAll(); }
+        }
+        
+        function saveToLocal(){ localStorage.setItem("solitario_save", JSON.stringify({...gameState, history:[]})); }
+        function loadLocal(){
+            let saved = localStorage.getItem("solitario_save");
+            if(saved){ try{ let st = JSON.parse(saved); if(st.columns && st.stock){ Object.assign(gameState, st); gameState.history=[]; renderAll(); } }catch(e){} }
+        }
+        
+        function newGameWithMode(mode){
+            if(gameState.timerInterval) clearInterval(gameState.timerInterval);
+            let draw = (mode === 'hard') ? 3 : 1;
+            initGame(mode, draw);
+            menuOverlay.style.display = "none";
+        }
+        
+        document.querySelectorAll(".mode-btn").forEach(btn => {
+            btn.addEventListener("click", (e) => {
+                let mode = btn.dataset.mode;
+                newGameWithMode(mode);
+            });
+        });
+        undoBtn.onclick = () => { if(!gameState.victoryFlag) undo(); };
+        restartBtn.onclick = () => { if(confirm("Reiniciar con el mismo modo?")) initGame(gameState.mode, gameState.drawCount); };
+        newGameBtn.onclick = () => { menuOverlay.style.display = "flex"; };
+        hintBtn.onclick = () => giveHint();
+        soundToggle.onclick = () => { gameState.soundEnabled = !gameState.soundEnabled; soundToggle.innerText = gameState.soundEnabled ? "🔊 Sonido ON" : "🔇 Sonido OFF"; };
+        
+        initGame("classic",1);
+        loadLocal();
+        if(localStorage.getItem("solitario_save")) menuOverlay.style.display = "none";
+        else menuOverlay.style.display = "flex";
+    })();
+</script>
+</body>
+</html>

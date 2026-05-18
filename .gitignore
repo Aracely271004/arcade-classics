@@ -1,0 +1,6 @@
+*.backup*
+*.save
+*.save.*
+*.old
+.DS_Store
+Thumbs.db
